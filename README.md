@@ -1,6 +1,6 @@
 # Secure Connect & Communication Platform (Lab 4)
 
-Simple Node.js + Express + JWT + bcrypt + Socket.IO + EventEmitter backend with JSON-file persistence (`data.json`) and a minimal browser chat page (`public/index.html`).
+Simple Node.js + Express + JWT + bcrypt + Socket.IO + EventEmitter backend with JSON-file persistence (`data.json`) and an interactive browser dashboard (`public/index.html`).
 
 ## Setup & Run
 
@@ -9,29 +9,33 @@ npm install
 npm start
 ```
 
-Server runs at `http://localhost:5000` (configured in `.env`).
+Server runs at `http://localhost:5000` (configured via `.env`).
 
-## Project Structure
+## Essential Project Files
 
-- `server.js` — Express app setup, middleware, routes, HTTP server, and Socket.IO initialization
-- `db.js` — Simple JSON file store (`data.json`) for users and notes
-- `events.js` — Node.js `EventEmitter` listeners for auth and note events
+- `server.js` — Express app, HTTP server, `/api/health`, routes, and Socket.IO setup
+- `db.js` — Lightweight JSON persistence (`data.json`) for users, notes, and chat messages
+- `events.js` — Node.js `EventEmitter` recording recent domain events and broadcasting `platform:event`
 - `middleware/auth.js` — `verifyToken` (reads Bearer header or `token` cookie) and `allowRole` (RBAC)
-- `routes/auth.js` — Signup, login, logout, profile, and `/api/auth/admin`
-- `routes/notes.js` — Protected CRUD API for personal notes
-- `routes/admin.js` — Admin-only `GET /api/admin/users`
-- `chat.js` — JWT-authenticated Socket.IO room chat (`general` by default)
-- `public/index.html` — Minimal browser UI to test signup, login, and real-time chat
+- `routes/auth.js` — Signup, login, logout, profile (`/profile`, `/me`), and `/api/auth/admin`
+- `routes/notes.js` — Protected Notes CRUD (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) with ownership checks
+- `routes/admin.js` — Admin-only routes (`/users`, `/users/:id/role`, `/notes`, `/events`)
+- `chat.js` — JWT-authenticated Socket.IO room chat with `roomHistory` and `general` auto-join
+- `public/index.html` — Single-page test UI for Auth/RBAC, Notes CRUD, Socket.IO Chat, and live events
 
 ## API Endpoints
 
 | Method | Route | Access | Description |
 |---|---|---|---|
+| GET | `/api/health` | Public | Server health check |
 | POST | `/api/auth/signup` | Public | Register user (optional `role`: `user` or `admin`) |
 | POST | `/api/auth/login` | Public | Authenticate user, return JWT & set `httpOnly` cookie |
 | POST | `/api/auth/logout` | Public | Clear `token` cookie |
-| GET | `/api/auth/profile` | Logged in | Return decoded user payload |
+| GET | `/api/auth/profile` / `/api/auth/me` | Logged in | Return decoded user payload |
 | GET | `/api/auth/admin` | Admin only | Sample admin-only route |
+| GET, POST | `/api/notes` | Logged in | List or create own notes |
+| GET, PUT, PATCH, DELETE | `/api/notes/:id` | Owner / Admin | Read, update, or delete note |
 | GET | `/api/admin/users` | Admin only | List all users (without passwords) |
-| GET, POST | `/api/notes` | Logged in | List or create notes for logged-in user |
-| GET, PUT, DELETE | `/api/notes/:id` | Owner only | Read, update, or delete own note |
+| PATCH | `/api/admin/users/:id/role` | Admin only | Update a user's role |
+| GET | `/api/admin/notes` | Admin only | View all notes |
+| GET | `/api/admin/events` | Admin only | View recent `EventEmitter` events |

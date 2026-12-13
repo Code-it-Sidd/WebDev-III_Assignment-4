@@ -6,9 +6,11 @@ const { verifyToken } = require('../middleware/auth');
 
 router.use(verifyToken);
 
-/** Find a note by ID only if it belongs to the authenticated user. */
-function findOwnedNote(data, noteId, userId) {
-  return data.notes.find((n) => n._id === noteId && n.owner === userId);
+/** Find a note by ID only if it belongs to the authenticated user (or user is admin). */
+function findAccessibleNote(data, noteId, user) {
+  return data.notes.find(
+    (n) => n._id === noteId && (user.role === 'admin' || n.owner === user.id)
+  );
 }
 
 router.get('/', (req, res) => {
@@ -17,7 +19,7 @@ router.get('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const note = findOwnedNote(db.read(), req.params.id, req.user.id);
+  const note = findAccessibleNote(db.read(), req.params.id, req.user);
   if (!note) {
     return res.status(404).json({ message: 'Note not found' });
   }
@@ -26,7 +28,7 @@ router.get('/:id', (req, res) => {
 
 router.post('/', (req, res) => {
   const { title, content } = req.body;
-  if (!title || !content) {
+  if (!title || !content || !String(title).trim() || !String(content).trim()) {
     return res.status(400).json({ message: 'Title and content are required' });
   }
 
@@ -34,8 +36,8 @@ router.post('/', (req, res) => {
   const now = new Date().toISOString();
   const note = {
     _id: db.newId(),
-    title,
-    content,
+    title: String(title).trim(),
+    content: String(content).trim(),
     owner: req.user.id,
     createdAt: now,
     updatedAt: now,
@@ -48,26 +50,35 @@ router.post('/', (req, res) => {
   res.status(201).json(note);
 });
 
-router.put('/:id', (req, res) => {
+function updateNoteHandler(req, res) {
   const data = db.read();
-  const note = findOwnedNote(data, req.params.id, req.user.id);
+  const note = findAccessibleNote(data, req.params.id, req.user);
   if (!note) {
     return res.status(404).json({ message: 'Note not found' });
   }
 
   const { title, content } = req.body;
-  if (title !== undefined) note.title = title;
-  if (content !== undefined) note.content = content;
+  const hasTitle = typeof title === 'string' && title.trim().length > 0;
+  const hasContent = typeof content === 'string' && content.trim().length > 0;
+  if (!hasTitle && !hasContent) {
+    return res.status(400).json({ message: 'Provide a non-empty title or content to update' });
+  }
+
+  if (hasTitle) note.title = title.trim();
+  if (hasContent) note.content = content.trim();
   note.updatedAt = new Date().toISOString();
   db.save(data);
 
   appEvents.emit('noteUpdated', note);
   res.json(note);
-});
+}
+
+router.put('/:id', updateNoteHandler);
+router.patch('/:id', updateNoteHandler);
 
 router.delete('/:id', (req, res) => {
   const data = db.read();
-  const note = findOwnedNote(data, req.params.id, req.user.id);
+  const note = findAccessibleNote(data, req.params.id, req.user);
   if (!note) {
     return res.status(404).json({ message: 'Note not found' });
   }
@@ -76,7 +87,7 @@ router.delete('/:id', (req, res) => {
   db.save(data);
 
   appEvents.emit('noteDeleted', note);
-  res.json({ message: 'Note deleted' });
+  res.json({ message: 'Note deleted', id: note._id });
 });
 
 module.exports = router;

@@ -5,6 +5,7 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 
+const appEvents = require('./events');
 const authRoutes = require('./routes/auth');
 const noteRoutes = require('./routes/notes');
 const adminRoutes = require('./routes/admin');
@@ -18,6 +19,14 @@ const io = new Server(server, {
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'Secure Connect and Communication Platform',
+    timestamp: new Date().toISOString(),
+  });
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
@@ -33,6 +42,7 @@ app.use((err, req, res, next) => {
 });
 
 startChat(io);
+appEvents.attachSocketServer(io);
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
